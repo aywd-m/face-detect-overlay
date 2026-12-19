@@ -1,0 +1,22 @@
+[package]
+name = "face-detect-overlay"
+version = "0.1.0"
+description = "Face detection overlay for videos. Runs fully offline."
+edition = "2021"
+
+[lib]
+name = "face_detect_overlay_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+# No network plugins, no shell, no dialog: the app only shows its own window.
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+serde = { version = "1.0.230", features = ["derive"] }
+tauri = { version = "2", features = [] }
+xcap = "0.10.1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-graphics = "0.25"

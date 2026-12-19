@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Detection bench (local only)</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'">
+<style>body{font:13px monospace;background:#111;color:#ddd} video{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0}</style></head>
+<body>
+<!-- Dev tool: runs the app's detector workers over frames of a local sample video and prints COUNTS ONLY (never pictures).
+     Serve with `python3 serve.py` (127.0.0.1 only) and open /test/bench.html?v=_Sample/2.mp4&n=24 -->
+<video id="v" muted playsinline></video>
+<pre id="out">starting…</pre>
+<script type="module" src="./bench.js"></script>
+</body></html>

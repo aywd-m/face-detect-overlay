@@ -1,0 +1,19 @@
+{
+  "name": "face-detect-overlay",
+  "version": "0.1.0",
+  "description": "Face detection overlay for videos. Runs fully offline.",
+  "scripts": {
+    "web": "node scripts/build-web.mjs",
+    "serve": "python3 serve.py",
+    "tauri": "tauri",
+    "vendor": "node scripts/vendor.mjs"
+  },
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.6",
+    "@vladmandic/face-api": "^1.7.15",
+    "@vladmandic/human": "^3.3.6",
+    "onnxruntime-web": "^1.31.1"
+  }
+}

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Face Detect Overlay</title>
+<meta name="build" content="source">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data: ipc: http://ipc.localhost; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; --bg:#14161a; --panel:#1d2026; --line:#2c313a; --fg:#e6e8eb; --dim:#8b93a0; --accent:#ff4d4f; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.4 -apple-system, system-ui, sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr; }
+  header { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header label { display: flex; gap: 6px; align-items: center; color: var(--dim); }
+  button, select { background: #2a2f38; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font: inherit; }
+  button:hover { background: #333a45; }
+  .spacer { flex: 1; }
+  #stats { font-variant-numeric: tabular-nums; color: var(--dim); white-space: pre; }
+  #main { display: grid; grid-template-columns: 270px 1fr 310px; min-height: 0; }
+  aside { background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  #left { border-right: 1px solid var(--line); } #panel { border-left: 1px solid var(--line); }
+  aside h3 { margin: 0; padding: 12px 12px 6px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+  aside h3 .hint { text-transform: none; letter-spacing: 0; }
+  aside .tools { padding: 4px 12px 10px; display: grid; gap: 8px; }
+  aside .hint { color: var(--dim); font-size: 12px; }
+  .search { width: 100%; background: #14161a; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+  .list { overflow: auto; padding: 0 8px 8px; display: grid; gap: 6px; align-content: start; flex: 1; min-height: 0; }
+  .vid { display: grid; grid-template-columns: 76px 1fr; gap: 8px; background: #252a32; border: 1px solid var(--line); border-radius: 8px; padding: 6px; cursor: pointer; }
+  .vid:hover { background: #2b313b; } .vid.active { border-color: #3b6ee6; box-shadow: 0 0 0 1px #3b6ee6 inset; }
+  .vid .th { width: 76px; height: 46px; border-radius: 5px; background: linear-gradient(135deg,#3a4250,#20252d) center/cover; position: relative; overflow: hidden; }
+  .vid .th::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--p, 0%); background: #3b6ee6; }
+  .vid .th i { position: absolute; right: 3px; top: 3px; font: 10px/1 system-ui; font-style: normal; background: rgba(0,0,0,.6); border-radius: 3px; padding: 2px 4px; }
+  .vid b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vid small { color: var(--dim); font-size: 11px; display: block; }
+  .vid .row { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+  .vid .x { padding: 0 6px; background: transparent; border-color: transparent; color: var(--dim); }
+  .chip { color: var(--dim); background: #14161a; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px; white-space: nowrap; }
+  .chip.ok { color: #3fb68b; }
+  .card:focus { outline: none; } .card.sel { border-color: #3b6ee6; box-shadow: 0 0 0 1px #3b6ee6 inset; }
+  .card.seen { border-color: #3fb68b; } .card.seen.sel { border-color: #3b6ee6; } .dot { color: #3fb68b; }
+  #people { display: contents; }
+  .card { display: grid; grid-template-columns: 48px 1fr auto; gap: 8px; align-items: center; background: #252a32; border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+  .card img { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; background: #000; }
+  .card input { width: 100%; background: #14161a; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font: inherit; }
+  .card small { color: var(--dim); font-size: 11px; display: block; margin-top: 2px; }
+  .card .x { padding: 2px 7px; }
+  button:disabled { opacity: .45; }
+  dialog { background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; padding: 16px; width: 380px; }
+  #review, #dSamples { display:grid; gap:6px; max-height:155px; overflow:auto; }
+  #review:empty {display:none}
+  #dSamples > div { display:flex; align-items:center; gap:8px; font-size:12px }
+  #dSamples img {width:44px;height:44px;object-fit:cover;border-radius:6px}
+  #dSamples button {margin-left:auto}
+  #dCount {cursor:pointer;padding:6px 0}
+  #dMergeWith {min-width:0}
+  .comparison {display:flex;gap:8px}
+  .comparison img {flex:1;min-width:0;height:min(36vh,340px);object-fit:contain;border-radius:8px;background:#101216}
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  dialog .row { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; margin: 6px 0; }
+  dialog .hint { color: var(--dim); font-size: 12px; display: block; }
+  #stage { position: relative; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+  #wrap { position: relative; line-height: 0; transform-origin: 50% 50%; will-change: transform; }
+  #stage.zoomed { cursor: grab; } #stage.zoomed.panning { cursor: grabbing; }
+  #toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 9; max-width: 70%; background: #1d2230; border: 1px solid #3b6ee6; color: var(--fg); padding: 10px 14px; border-radius: 8px; font-size: 13px; display: none; } #toast.show { display: block; }
+  #region { position: absolute; inset: 0; z-index: 6; cursor: crosshair; background: rgba(0,0,0,.25); touch-action: none; line-height: 1.3; }
+  #regionBar { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: rgba(20,22,26,.92); padding: 6px 10px; border-radius: 8px; font-size: 13px; cursor: default; white-space: nowrap; }
+  #regionBox { position: absolute; display: none; border: 2px solid #3b6ee6; background: rgba(59,110,230,.15); }
+  #speedbar { position: absolute; top: 8px; right: 8px; z-index: 5; display: flex; gap: 4px; align-items: center; background: rgba(20,22,26,.8); padding: 4px 6px; border-radius: 8px; font-size: 12px; opacity: .35; transition: opacity .15s; } #speedbar:hover { opacity: 1; }
+  #speedbar button { padding: 2px 7px; font-size: 12px; } #speedbar button.on { background: #3b6ee6; border-color: #3b6ee6; color: #fff; }
+  video { max-width: 100%; max-height: calc(100vh - 80px); display: block; background: #000; }
+  video:not([src]):not([data-live]) { display: none; }
+  canvas#ov { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #drop { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--dim); border: 2px dashed var(--line); margin: 24px; border-radius: 12px; }
+  #drop.hide { display: none; }
+  #stage.over #drop { border-color: var(--accent); color: var(--fg); }
+</style>
+</head>
+<body>
+<header>
+  <button id="open">Open video…</button>
+  <button id="detToggle" title="Stop / start face detection (also while paused)">Stop detection</button>
+  <button id="capture" title="Scan a video playing in Safari or Edge. Nothing leaves this computer.">Capture a window…</button>
+  <input id="file" type="file" accept="video/*" hidden>
+  <label>Engine
+    <select id="engine"><option value="tiny">face-api tiny</option><option value="human" selected>Human (BlazeFace + Mesh)</option><option value="yunet">YuNet (small faces)</option><option value="motion">Motion + Human</option></select>
+  </label>
+  <label>Detect size
+    <select id="size"><option value="160">160 (fastest)</option><option value="224" selected>224</option><option value="320">320</option><option value="416">416</option><option value="512">512</option><option value="608">608 (most accurate)</option></select>
+  </label>
+  <label>Frame width
+    <select id="fw"><option value="480">480</option><option value="640">640</option><option value="960" selected>960</option><option value="0">Full</option></select>
+  </label>
+  <label>Video enhance
+    <select id="enh" title="Lanczos upscaling of every frame before faces are searched for (sharper small faces; slower)"><option value="1" selected>Off</option><option value="1.5">Low (×1.5)</option><option value="2">Medium (×2)</option><option value="3">High (×3)</option><option value="4">Very high (×4)</option></select>
+  </label>
+  <label>Tiles
+    <select id="tiles"><option value="1">Off</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4 (small faces)</option><option value="5">5×5 (tiny faces)</option><option value="-2">Cycle 2×2</option><option value="-3">Cycle 3×3</option><option value="-4">Cycle 4×4</option><option value="-5">Cycle 5×5</option></select>
+  </label>
+  <label>Min face px <input id="minface" type="number" value="0" min="0" max="200" style="width:56px;background:#2a2f38;color:inherit;border:1px solid var(--line);border-radius:6px;padding:4px">
+  </label>
+  <label>Confidence <input id="conf" type="range" min="0.2" max="0.9" step="0.05" value="0.5"></label>
+  <label><input id="smooth" type="checkbox" checked> Smooth</label>
+  <label><input id="score" type="checkbox"> Show score</label>
+  <label>Speed <select id="speed"><option value="0.1">0.10×</option><option value="0.15">0.15×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1× (normal)</option></select></label>
+  <span class="spacer"></span>
+  <span class="chip ok" title="This app never connects to any site">● Offline - nothing leaves this Mac <span id="buildStamp" style="opacity:.7"></span></span>
+  <button id="gear" title="Settings and privacy">⚙ Settings</button>
+  <span id="stats">loading models…</span>
+</header>
+<div id="main">
+<aside id="left">
+  <h3>Recent videos <button class="x" id="histClear" title="Remove all from history" style="padding:0 6px;background:transparent;border-color:transparent;color:var(--dim)">Clear</button></h3>
+  <div class="tools">
+    <input class="search" id="histSearch" placeholder="Search videos">
+    <div class="hint" id="histHint">Only the file location and where you stopped are remembered. Videos are never copied.</div>
+  </div>
+  <div class="list" id="history"></div>
+</aside>
+<div id="stage">
+  <div id="wrap"><video id="v" controls playsinline muted></video><canvas id="ov"></canvas></div>
+  <div id="speedbar" title="Playback speed"><label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="loop" checked> Loop</label><span>Zoom</span><button id="zOut" title="Zoom out (-)">−</button><button id="zVal" title="Reset (0)" style="min-width:46px">100%</button><button id="zIn" title="Zoom in (+)">+</button><span>Speed</span><button data-s="0.1">0.10×</button><button data-s="0.15">0.15×</button><button data-s="0.25">0.25×</button><button data-s="0.5">0.5×</button><button data-s="1" class="on">1×</button></div>
+  <div id="toast"></div>
+  <div id="drop">Drop a video here<br>or click “Open video…”</div>
+</div>
+<aside id="panel">
+  <h3>Database <span class="hint" id="peopleCount">0 people</span></h3>
+  <div class="tools">
+    <input class="search" id="peopleSearch" placeholder="Search people">
+    <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="autoCap" checked> Record faces automatically</label>
+    <div class="hint" id="diag" style="font-size:11px"></div>
+    <div class="hint" id="addHint">While the video plays, the sharpest picture of each face is saved here. Names are optional.</div>
+    <button id="cleanBtn" title="Remove outliers and review possible duplicates">Clean Up &amp; Review</button>
+    <div id="review"></div>
+    <button id="addFaces" disabled>Add faces from this paused frame</button>
+    <label class="hint">Match strictness · <output id="strictValue" for="strict">0.90</output> <input id="strict" type="range" min="0.65" max="0.95" step="0.01" value="0.90" style="width:100%"></label>
+  </div>
+  <div class="list" id="people"></div>
+  <div class="tools">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button id="exportDb">Export…</button><button id="importDb">Import…</button></div>
+    <input id="importFile" type="file" accept="application/json,.json" hidden>
+    <button id="delAll">Delete all people</button>
+    <button id="wipe2" style="border-color:#7a2b2e">Remove all data…</button>
+    <div class="hint">Stored only on this Mac, nothing uploaded. Default: nothing is remembered.</div>
+  </div>
+</aside>
+</div>
+
+<dialog id="detail" style="width:480px">
+  <div style="display:grid;gap:10px">
+    <div class="comparison">
+      <img id="dImg" alt="Selected person">
+      <img id="dCompare" alt="Possible duplicate" hidden>
+    </div>
+    <input id="dName" class="search" maxlength="60" placeholder="Name">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <label><input type="checkbox" id="dLock"> Lock Identity</label>
+      <button id="dSplit" title="Record the visible face separately while automatic recording is on">Different Person</button>
+      <button id="dUndo" hidden>Undo Merge</button>
+    </div>
+    <details><summary id="dCount"></summary><div id="dSamples"></div></details>
+    <div id="dMergeRow" style="display:none;gap:6px;align-items:center"><span class="hint">Same person as</span><select id="dMergeWith" style="flex:1"></select><button id="dMerge">Merge</button></div>
+    <div id="dInfo" class="hint" style="white-space:pre-line"></div>
+    <div style="display:flex;gap:8px;justify-content:space-between;align-items:center"><button id="dDel" style="border-color:#7a2b2e">Delete person</button><span class="hint">Space or Esc: close · ← → : next person</span><button id="dClose">Close</button></div>
+  </div>
+</dialog>
+<dialog id="settings">
+  <h3 style="margin:0 0 8px">Settings &amp; privacy</h3>
+  <label class="row"><input type="checkbox" id="optRemember"> Remember people between sessions <span class="hint">(off = nothing about faces is written to this Mac; it is gone when you close or reload)</span></label>
+  <label class="row"><input type="checkbox" id="optThumbs"> Save small photos <span class="hint">(people and video thumbnails; off = only numeric face data and video names are saved)</span></label>
+  <label class="row"><input type="checkbox" id="optHistory"> Remember recent videos <span class="hint">(file name, size and where you stopped; the video itself is never copied)</span></label>
+  <p class="hint" style="margin:10px 0">Nothing is ever uploaded. Videos are played from your disk and are not copied.</p>
+  <div style="display:flex;gap:8px;justify-content:space-between;margin-top:12px">
+    <button id="wipe" style="border-color:#7a2b2e">Remove all data…</button>
+    <button id="settingsClose">Close</button>
+  </div>
+  <div id="wipeMsg" class="hint" style="margin-top:8px"></div>
+</dialog>
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>
